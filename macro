@@ -817,7 +817,7 @@ Sub ExportUniqueRowsToODT_FinalDebugged()
                 ' =================================================
                 ' LA3:
                 '
-                ' Confrontação do Outro lado da [nome]
+                ' Confrontação do outro lado da [nome]
                 '
                 ' LN1:
                 '
@@ -828,7 +828,7 @@ Sub ExportUniqueRowsToODT_FinalDebugged()
                     
                     oText.insertString( _
                         oCursor, _
-                        "Confrontação do Outro lado da " & _
+                        "Confrontação do outro lado da " & _
                         currentName & _
                         Chr(10), _
                         False)
@@ -1055,6 +1055,31 @@ Sub ProcessItem( _
         descTratada, _
         "L.R.", _
         "Lote Rural")
+        
+        descTratada = Replace( _
+        descTratada, _
+        "Col.", _
+        "Colônia")
+        
+        descTratada = Replace( _
+        descTratada, _
+        "Per.", _
+        "Perímetro")
+        
+        descTratada = Replace( _
+        descTratada, _
+        "Gl.", _
+        "Gleba")
+        
+        descTratada = Replace( _
+        descTratada, _
+        "Faz.", _
+        "Fazenda")
+        
+        descTratada = Replace( _
+        descTratada, _
+        "S. Helena", _
+        "Santa Helena")
     
     descTratada = Replace( _
         descTratada, _

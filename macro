@@ -915,7 +915,7 @@ Sub ExportUniqueRowsToODT_FinalDebugged()
     End If
     
     ' ============================================================
-    ' SALVA NA MESMA PASTA DO ODS
+    ' SALVA NA MESMA PASTA DO ODS (COM CONFIRMAÇÃO SE JÁ EXISTIR)
     ' ============================================================
     
     sODSPath = oDoc.getURL()
@@ -959,8 +959,28 @@ Sub ExportUniqueRowsToODT_FinalDebugged()
         
     Else
         
-        humanPath = "Lindeiros Resultado.odt"
+        fileName = "Lindeiros Resultado.odt"
+        humanPath = fileName
         
+    End If
+    
+    Dim targetURL As String
+    targetURL = ConvertToURL(humanPath)
+    
+    ' Verifica se o arquivo já existe na pasta antes de sobrescrever
+    If FileExists(targetURL) Then
+        Dim respostaSobrescrever As Integer
+        respostaSobrescrever = MsgBox( _
+            "O arquivo """ & ConvertFromURL(fileName) & """ já existe nesta pasta." & Chr(10) & Chr(10) & _
+            "Deseja sobrescrevê-lo?", _
+            4 + 32 + 256, _
+            "Confirmar substituição")
+            
+        ' 6 = Sim (vbYes). Se escolher Não (7), mantém o documento aberto na tela sem salvar por cima.
+        If respostaSobrescrever <> 6 Then
+            MsgBox "O arquivo existente não foi sobrescrito. O novo documento permanece aberto na tela para você salvar manualmente com outro nome.", 64, "Operação cancelada"
+            Exit Sub
+        End If
     End If
     
     ' ============================================================
@@ -975,7 +995,7 @@ Sub ExportUniqueRowsToODT_FinalDebugged()
     On Error Resume Next
     
     oODTDoc.storeAsURL( _
-        ConvertToURL(humanPath), _
+        targetURL, _
         fileProps)
     
     If Err Then
@@ -1012,6 +1032,59 @@ ErrorHandler:
         oODTDoc.close(True)
     End If
     
+End Sub
+
+
+Sub InserirLinhaAjustadaMax12( _
+    oText As Object, _
+    oCursor As Object, _
+    oODTDoc As Object, _
+    textoLinha As String)
+
+    Dim oViewCursor As Object
+    Dim oLineCursor As Object
+    Dim fTamanho As Single
+    Dim yInicio As Long
+    Dim yFim As Long
+
+    ' Garante o cursor no final do documento
+    oCursor.gotoEnd(False)
+
+    ' Insere o texto da linha
+    oText.insertString(oCursor, textoLinha, False)
+
+    ' Seleciona exatamente os caracteres da linha recém-inserida
+    oLineCursor = oText.createTextCursorByRange(oCursor.getEnd())
+    oLineCursor.goLeft(Len(textoLinha), True)
+
+    fTamanho = 12.0
+    oLineCursor.setPropertyValue("CharHeight", fTamanho)
+
+    oViewCursor = oODTDoc.getCurrentController().getViewCursor()
+
+    ' Mede a coordenada Y do início (getStart) e do fim (getEnd) da seleção real (oLineCursor)
+    Do While fTamanho > 9.0
+        oViewCursor.gotoRange(oLineCursor.getStart(), False)
+        yInicio = oViewCursor.getPosition().Y
+
+        oViewCursor.gotoRange(oLineCursor.getEnd(), False)
+        yFim = oViewCursor.getPosition().Y
+
+        If yInicio = yFim Then
+            Exit Do
+        End If
+
+        fTamanho = fTamanho - 0.1
+        oLineCursor.setPropertyValue("CharHeight", fTamanho)
+    Loop
+
+    ' Volta o cursor principal para o final e restaura a fonte 12
+    oCursor.gotoEnd(False)
+    oCursor.setPropertyValue("CharHeight", 12)
+
+    ' Insere as duas quebras de linha originais
+    oText.insertString(oCursor, Chr(10) & Chr(10), False)
+
 End Sub
 
 
@@ -1056,27 +1129,27 @@ Sub ProcessItem( _
         "L.R.", _
         "Lote Rural")
         
-        descTratada = Replace( _
+    descTratada = Replace( _
         descTratada, _
         "Col.", _
         "Colônia")
         
-        descTratada = Replace( _
+    descTratada = Replace( _
         descTratada, _
         "Per.", _
         "Perímetro")
         
-        descTratada = Replace( _
+    descTratada = Replace( _
         descTratada, _
         "Gl.", _
         "Gleba")
         
-        descTratada = Replace( _
+    descTratada = Replace( _
         descTratada, _
         "Faz.", _
         "Fazenda")
         
-        descTratada = Replace( _
+    descTratada = Replace( _
         descTratada, _
         "S. Helena", _
         "Santa Helena")
@@ -1097,6 +1170,7 @@ Sub ProcessItem( _
     ' ============================================================
     
     Dim i As Long
+    Dim linhaTexto As String
     
     For i = 0 To UBound(matriculas)
         
@@ -1162,29 +1236,25 @@ Sub ProcessItem( _
                     currentDescPart = _
                         Trim(descParts(i))
                     
-                    oText.insertString( _
-                        oCursor, _
-                        currentDescPart & _
+                    linhaTexto = currentDescPart & _
                         " — Matrícula N° " & _
                         FormatarMilhar(currentMat) & _
                         " — " & _
-                        registryOffice & _
-                        Chr(10) & Chr(10), _
-                        False)
+                        registryOffice
+                        
+                    InserirLinhaAjustadaMax12 oText, oCursor, oODTDoc, linhaTexto
                     
                 End If
                 
             Else
                 
-                oText.insertString( _
-                    oCursor, _
-                    partAfter & _
+                linhaTexto = partAfter & _
                     " — Matrícula N° " & _
                     FormatarMilhar(currentMat) & _
                     " — " & _
-                    registryOffice & _
-                    Chr(10) & Chr(10), _
-                    False)
+                    registryOffice
+                    
+                InserirLinhaAjustadaMax12 oText, oCursor, oODTDoc, linhaTexto
                 
             End If
             
@@ -1204,29 +1274,25 @@ Sub ProcessItem( _
                 
                 If i <= UBound(descPartsSemHifen) Then
                     
-                    oText.insertString( _
-                        oCursor, _
-                        Trim(descPartsSemHifen(i)) & _
+                    linhaTexto = Trim(descPartsSemHifen(i)) & _
                         " — Matrícula N° " & _
                         FormatarMilhar(currentMat) & _
                         " — " & _
-                        registryOffice & _
-                        Chr(10) & Chr(10), _
-                        False)
+                        registryOffice
+                        
+                    InserirLinhaAjustadaMax12 oText, oCursor, oODTDoc, linhaTexto
                     
                 End If
                 
             Else
                 
-                oText.insertString( _
-                    oCursor, _
-                    Trim(descTratada) & _
+                linhaTexto = Trim(descTratada) & _
                     " — Matrícula N° " & _
                     FormatarMilhar(currentMat) & _
                     " — " & _
-                    registryOffice & _
-                    Chr(10) & Chr(10), _
-                    False)
+                    registryOffice
+                    
+                InserirLinhaAjustadaMax12 oText, oCursor, oODTDoc, linhaTexto
                 
             End If
             
